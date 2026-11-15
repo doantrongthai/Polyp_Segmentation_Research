@@ -76,13 +76,24 @@ def compute_loss_with_aux(
         torch.Tensor: Scalar loss for backpropagation.
     """
     if isinstance(outputs, (tuple, list)):
+        loss_terms = []
+        for out in outputs:
+            if out.shape[2:] != targets.shape[2:]:
+                out = torch.nn.functional.interpolate(
+                    out, size=targets.shape[2:], mode='bilinear', align_corners=True
+                )
+            loss_terms.append(loss_fn(out, targets))
         if weights is not None:
             if len(weights) != len(outputs):
                 raise ValueError(
                     f"Length mismatch: {len(weights)} weights provided for {len(outputs)} model outputs."
                 )
-            total_loss = sum(w * loss_fn(out, targets) for w, out in zip(weights, outputs))
+            total_loss = sum(w * l for w, l in zip(weights, loss_terms))
         else:
-            total_loss = sum(loss_fn(out, targets) for out in outputs)
+            total_loss = sum(loss_terms)
         return total_loss
+    if outputs.shape[2:] != targets.shape[2:]:
+        outputs = torch.nn.functional.interpolate(
+            outputs, size=targets.shape[2:], mode='bilinear', align_corners=True
+        )
     return loss_fn(outputs, targets)

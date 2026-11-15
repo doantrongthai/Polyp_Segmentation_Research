@@ -193,7 +193,8 @@ class FCBFormer(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x1 = self.TB(x)
         x2 = self.FCB(x)
-        x1 = self.up_tosize(x1)
+        if x1.shape[2:] != x2.shape[2:]:
+            x1 = F.interpolate(x1, size=x2.shape[2:], mode='bilinear', align_corners=True)
         x = torch.cat((x1, x2), dim=1)
         out = self.PH(x)
         return out
